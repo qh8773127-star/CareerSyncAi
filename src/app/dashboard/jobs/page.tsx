@@ -33,8 +33,6 @@ export default async function DashboardPage({
 
   return (
     <div className="min-h-screen p-6 md:p-10 max-w-5xl mx-auto space-y-10">
-   
-
       <section>
         <DashboardStats stats={statsJob} />
       </section>
@@ -131,7 +129,7 @@ export default async function DashboardPage({
                 </div>
 
                 <div className="flex flex-col md:flex-row md:items-center gap-4 md:gap-6 shrink-0 mt-4 md:mt-0">
-                  <JobActionButtons jobId={job.id} currentStatus={job.status} />
+                  <JobActionButtons jobId={job.id} currentStatus={job.status} interviewDate={job.interviewDate} />
 
                   <span className="text-sm text-slate-400 font-medium text-right min-w-22.5">
                     {job.createdAt.toLocaleDateString("en-US", {
