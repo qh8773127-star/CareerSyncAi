@@ -194,12 +194,13 @@ export async function deleteJob(jobId: unknown) {
   }
 }
 
-export async function updateJobStatus(jobId: unknown, newStatus: unknown) {
+export async function updateJobStatus(jobId: unknown, newStatus: unknown, interviewDate: unknown | null = null) {
   const userId = await requireAuth();
   try {
     const validation = updateJobStatusSchema.safeParse({
       jobId,
       status: newStatus,
+      interviewDate,
     });
 
     if (!validation.success) {
