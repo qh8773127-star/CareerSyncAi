@@ -30,8 +30,8 @@ export const jobIdSchema = z.string().uuid("Invalid Job ID format");
 
 export const updateJobStatusSchema = z.object({
   jobId: z.string().uuid("Invalid Job ID format"),
-
   status: z.enum(JobStatus),
+  interviewDate: z.string().datetime().optional().nullable(),
 });
 
 export const filterJobsSchema = z.object({
@@ -113,14 +113,14 @@ export const chatRequestSchema = z
               z
                 .object({
                   type: z.string(),
-                  text: z.string().max(2000).optional(), 
+                  text: z.string().max(2000).optional(),
                 })
                 .passthrough(),
             ),
           })
           .passthrough(),
       )
-      .max(50), 
+      .max(50),
   })
   .passthrough();
 

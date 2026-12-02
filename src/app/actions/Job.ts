@@ -107,13 +107,15 @@ export async function createJob(formData: unknown) {
 
     await redis.del(`user_jobs_stats:${userId}`);
 
-    after(() => generateAndSaveEmbedding({
-      jobId: newJob.id,
-      title: newJob.title,
-      company: newJob.company,
-      summary: newJob.summary || "Not Specified",
-      skills: newJob.skills || [],
-    }));
+    after(() =>
+      generateAndSaveEmbedding({
+        jobId: newJob.id,
+        title: newJob.title,
+        company: newJob.company,
+        summary: newJob.summary || "Not Specified",
+        skills: newJob.skills || [],
+      }),
+    );
 
     revalidatePath("/dashboard");
     return {
@@ -214,6 +216,10 @@ export async function updateJobStatus(jobId: unknown, newStatus: unknown) {
       },
       data: {
         status: validation.data.status,
+        interviewDate:
+          validation.data.status === "INTERVIEW" && validation.data.interviewDate
+            ? new Date(validation.data.interviewDate)
+            : null,
       },
     });
 
@@ -371,13 +377,15 @@ export async function saveJobToDatabase(jobData: JobAnalysisResult) {
     });
     await redis.del(`user_jobs_stats:${userId}`);
 
-    after(() => generateAndSaveEmbedding({
-      jobId: newJob.id,
-      title: newJob.title,
-      company: newJob.company,
-      summary: newJob.summary || "Not Specified",
-      skills: newJob.skills || [],
-    }));
+    after(() =>
+      generateAndSaveEmbedding({
+        jobId: newJob.id,
+        title: newJob.title,
+        company: newJob.company,
+        summary: newJob.summary || "Not Specified",
+        skills: newJob.skills || [],
+      }),
+    );
 
     return { success: true, job: newJob };
   } catch (error) {
