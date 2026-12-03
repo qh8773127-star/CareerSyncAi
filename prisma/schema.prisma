@@ -22,7 +22,8 @@ model User {
   updatedAt  DateTime  @updatedAt
   apiLimit UserApiLimit?
   quotaOperations QuotaOperation[]
-  chats      Chat[] 
+  chats      Chat[]
+  timezone      String? 
 }
 
 model Chat {
