@@ -40,6 +40,7 @@ model Notification {
 
   @@index([userId, isRead]) 
 }
+
 model Chat {
   id        String   @id @default(uuid())
   userId    String

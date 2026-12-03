@@ -33,37 +33,50 @@ export async function GET(req: Request) {
       if (!job.user.email) continue;
 
       const userTimezone = job.user.timezone || "UTC";
-      const pktDateString = now.toLocaleString("en-US", { timeZone: userTimezone });
+      const pktDateString = now.toLocaleString("en-US", {
+        timeZone: userTimezone,
+      });
       const localNow = new Date(pktDateString);
-      
+
       const startOfDayLocal = new Date(localNow);
       startOfDayLocal.setHours(0, 0, 0, 0);
-      
+
       const endOfDayLocal = new Date(localNow);
       endOfDayLocal.setHours(23, 59, 59, 999);
       const startOfDayUTC = new Date(startOfDayLocal.toISOString());
       const endOfDayUTC = new Date(endOfDayLocal.toISOString());
 
       const interviewTime = new Date(job.interviewDate!);
-      
+
       if (interviewTime >= startOfDayUTC && interviewTime <= endOfDayUTC) {
         await sendInterviewReminder(
           job.user.email,
           job.title,
           job.company,
-          interviewTime
+          interviewTime,
         );
+        emailsSent.push(job.id);
+        await prisma.notification.create({
+          data: {
+            userId: job.userId,
+            title: "Upcoming Interview Reminder 🚨",
+            message: `Your interview for ${job.title} at ${job.company} is today. Get prepared!`,
+          },
+        });
+
         emailsSent.push(job.id);
       }
     }
-    
 
-    return NextResponse.json({ 
-      success: true, 
-      message: `Sent ${emailsSent.length} reminders.` 
+    return NextResponse.json({
+      success: true,
+      message: `Sent ${emailsSent.length} reminders.`,
     });
   } catch (error) {
     console.error("[CRON_REMINDER_ERROR]", error);
-    return NextResponse.json({ success: false, error: "Internal Error" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: "Internal Error" },
+      { status: 500 },
+    );
   }
 }
