@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { sendInterviewReminder } from "@/app/lib/notifications";
 
-export const dynamic = 'force-dynamic';
+export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const authHeader = req.headers.get("authorization");
@@ -12,45 +12,54 @@ export async function GET(req: Request) {
 
   try {
     const now = new Date();
-    const pktDateString = now.toLocaleString("en-US", { timeZone: "Asia/Karachi" });
-    const pktNow = new Date(pktDateString);
-    const startOfDayPKT = new Date(pktNow.setHours(0, 0, 0, 0));
-    const endOfDayPKT = new Date(pktNow.setHours(23, 59, 59, 999));
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
-    const startOfDayUTC = new Date(startOfDayPKT.toISOString());
-    const endOfDayUTC = new Date(endOfDayPKT.toISOString());
-    const todaysInterviews = await prisma.job.findMany({
+    const upcomingInterviews = await prisma.job.findMany({
       where: {
         status: "INTERVIEW",
         interviewDate: {
-          gte: startOfDayUTC, 
-          lte: endOfDayUTC,   
+          gte: yesterday,
+          lte: tomorrow,
         },
       },
       include: {
-        user: { select: { email: true } },
+        user: { select: { email: true, timezone: true } },
       },
     });
 
-    if (todaysInterviews.length === 0) {
-      return NextResponse.json({ success: true, message: "No interviews today." });
-    }
-    for (const job of todaysInterviews) {
-      if (job.user.email) {
+    const emailsSent = [];
+    for (const job of upcomingInterviews) {
+      if (!job.user.email) continue;
+
+      const userTimezone = job.user.timezone || "UTC";
+      const pktDateString = now.toLocaleString("en-US", { timeZone: userTimezone });
+      const localNow = new Date(pktDateString);
+      
+      const startOfDayLocal = new Date(localNow);
+      startOfDayLocal.setHours(0, 0, 0, 0);
+      
+      const endOfDayLocal = new Date(localNow);
+      endOfDayLocal.setHours(23, 59, 59, 999);
+      const startOfDayUTC = new Date(startOfDayLocal.toISOString());
+      const endOfDayUTC = new Date(endOfDayLocal.toISOString());
+
+      const interviewTime = new Date(job.interviewDate!);
+      if (interviewTime >= startOfDayUTC && interviewTime <= endOfDayUTC) {
         await sendInterviewReminder(
           job.user.email,
           job.title,
           job.company,
-          job.interviewDate!
+          interviewTime
         );
+        emailsSent.push(job.id);
       }
     }
 
     return NextResponse.json({ 
       success: true, 
-      message: `Sent ${todaysInterviews.length} reminders successfully.` 
+      message: `Sent ${emailsSent.length} reminders.` 
     });
-
   } catch (error) {
     console.error("[CRON_REMINDER_ERROR]", error);
     return NextResponse.json({ success: false, error: "Internal Error" }, { status: 500 });
