@@ -32,7 +32,7 @@ export async function sendInterviewReminder(
             <p style="margin: 4px 0;"><strong>Time:</strong> ${formattedDate}</p>
           </div>
           
-          <p>Make sure to prepare well. Good luck! 🚀</p>
+          <p>Make sure to prepare well. Good luck! </p>
           <p>Best regards,<br/>Your CareerSync AI Coach</p>
         </div>
       `,
