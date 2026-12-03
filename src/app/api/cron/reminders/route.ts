@@ -45,6 +45,7 @@ export async function GET(req: Request) {
       const endOfDayUTC = new Date(endOfDayLocal.toISOString());
 
       const interviewTime = new Date(job.interviewDate!);
+      
       if (interviewTime >= startOfDayUTC && interviewTime <= endOfDayUTC) {
         await sendInterviewReminder(
           job.user.email,
@@ -55,6 +56,7 @@ export async function GET(req: Request) {
         emailsSent.push(job.id);
       }
     }
+    
 
     return NextResponse.json({ 
       success: true, 
