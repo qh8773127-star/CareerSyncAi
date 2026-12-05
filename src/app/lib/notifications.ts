@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { z } from "zod";
 
 const envSchema = z.object({
