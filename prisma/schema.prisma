@@ -25,8 +25,20 @@ model User {
   chats      Chat[]
   timezone      String? 
   notifications Notification[]
+  pushSubscription PushSubscription[]
 }
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
 
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
 model Notification {
   id        String   @id @default(uuid())
   userId    String
