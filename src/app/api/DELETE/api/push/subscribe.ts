@@ -1,38 +1,84 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { requireAuth } from "@/app/actions/Job";
 
-export async function POST(req: Request) {
-  try {
-    const userId = await requireAuth();
-    const body = await req.json();
+const MAX_DEVICES_PER_USER = 5;
 
-    if (!body?.endpoint || !body?.keys?.p256dh || !body?.keys?.auth) {
+const subscribeSchema = z.object({
+  endpoint: z
+    .string()
+    .url("Invalid push endpoint URL")
+    .max(2048)
+    .refine((url) => url.startsWith("https://"), {
+      message: "Push endpoint must use HTTPS",
+    }),
+  keys: z.object({
+    p256dh: z.string().min(10).max(512),
+    auth: z.string().min(10).max(512),
+  }),
+});
+
+const unsubscribeSchema = z.object({
+  endpoint: z.string().url().max(2048),
+});
+
+export async function POST(req: Request) {
+  let userId: string;
+  try {
+    userId = await requireAuth();
+  } catch {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+   
+    const rawBody = await req.json().catch(() => null);
+    const parsed = subscribeSchema.safeParse(rawBody);
+
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid subscription payload. Missing keys." },
+        { error: "Invalid subscription payload", details: parsed.error.flatten().fieldErrors },
         { status: 400 }
       );
     }
 
+    const { endpoint, keys } = parsed.data;
+    const existingCount = await prisma.pushSubscription.count({
+      where: { userId },
+    });
+
+    if (existingCount >= MAX_DEVICES_PER_USER) {
+      const isExistingEndpoint = await prisma.pushSubscription.findUnique({
+        where: { endpoint },
+        select: { id: true },
+      });
+
+      if (!isExistingEndpoint) {
+        return NextResponse.json(
+          { error: `Maximum limit of ${MAX_DEVICES_PER_USER} devices reached.` },
+          { status: 429 }
+        );
+      }
+    }
+
     await prisma.pushSubscription.upsert({
-      where: {
-        endpoint: body.endpoint,
-      },
+      where: { endpoint },
       update: {
         userId,
-        p256dh: body.keys.p256dh,
-        auth: body.keys.auth,
+        p256dh: keys.p256dh,
+        auth: keys.auth,
       },
       create: {
         userId,
-        endpoint: body.endpoint,
-        p256dh: body.keys.p256dh,
-        auth: body.keys.auth,
+        endpoint,
+        p256dh: keys.p256dh,
+        auth: keys.auth,
       },
     });
 
     return NextResponse.json({ success: true }, { status: 201 });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("[PUSH_SUBSCRIBE_POST_ERROR]", error);
     return NextResponse.json(
       { error: "Failed to save subscription" },
@@ -42,26 +88,32 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  let userId: string;
   try {
-    const userId = await requireAuth();
-    const body = await req.json();
+    userId = await requireAuth();
+  } catch {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-    if (!body?.endpoint) {
+  try {
+    const rawBody = await req.json().catch(() => null);
+    const parsed = unsubscribeSchema.safeParse(rawBody);
+
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "Endpoint is required for deletion" },
+        { error: "Valid endpoint URL is required" },
         { status: 400 }
       );
     }
-
     await prisma.pushSubscription.deleteMany({
       where: {
         userId,
-        endpoint: body.endpoint,
+        endpoint: parsed.data.endpoint,
       },
     });
 
     return NextResponse.json({ success: true }, { status: 200 });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("[PUSH_SUBSCRIBE_DELETE_ERROR]", error);
     return NextResponse.json(
       { error: "Failed to remove subscription" },

@@ -3,7 +3,7 @@ self.addEventListener("push", function (event) {
     const data = event.data.json();
     const options = {
       body: data.body,
-      icon: "/favicon.ico", // Apni app ka logo yahan dalna
+      icon: "/favicon.ico",
       badge: "/badge.png",
       vibrate: [100, 50, 100],
       data: {
