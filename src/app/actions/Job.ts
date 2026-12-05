@@ -194,8 +194,21 @@ export async function deleteJob(jobId: unknown) {
   }
 }
 
-export async function updateJobStatus(jobId: unknown, newStatus: unknown, interviewDate: unknown | null = null) {
-  const userId = await requireAuth();
+export async function updateJobStatus(
+  jobId: unknown,
+  newStatus: unknown,
+  interviewDate: unknown | null = null
+) {
+  let userId: string;
+  try {
+    userId = await requireAuth();
+  } catch {
+    return {
+      success: false as const,
+      error: "Unauthorized",
+    };
+  }
+
   try {
     const validation = updateJobStatusSchema.safeParse({
       jobId,
@@ -210,35 +223,65 @@ export async function updateJobStatus(jobId: unknown, newStatus: unknown, interv
       };
     }
 
-    const result = await prisma.job.updateMany({
+    const isInterview = validation.data.status === "INTERVIEW";
+    let parsedInterviewDate: Date | null = null;
+
+    if (isInterview && validation.data.interviewDate) {
+      parsedInterviewDate = new Date(validation.data.interviewDate);
+      if (Number.isNaN(parsedInterviewDate.getTime())) {
+        return {
+          success: false as const,
+          error: "Invalid interview date format",
+        };
+      }
+    }
+    const existingJob = await prisma.job.findFirst({
       where: {
         id: validation.data.jobId,
         userId,
       },
-      data: {
-        status: validation.data.status,
-        interviewDate:
-          validation.data.status === "INTERVIEW" && validation.data.interviewDate
-            ? new Date(validation.data.interviewDate)
-            : null,
+      select: {
+        status: true,
+        interviewDate: true,
+        reminderSentAt: true,
       },
     });
 
-    if (result.count === 0) {
+    if (!existingJob) {
       return {
         success: false as const,
         error: "Job not found",
       };
     }
 
-    await redis.del(`user_jobs_stats:${userId}`);
+    const prevTime = existingJob.interviewDate?.getTime() ?? null;
+    const nextTime = parsedInterviewDate?.getTime() ?? null;
+    const scheduleChanged =
+      existingJob.status !== validation.data.status || prevTime !== nextTime;
+
+    await prisma.job.update({
+      where: {
+        id: validation.data.jobId,
+      },
+      data: {
+        status: validation.data.status,
+        interviewDate: isInterview ? parsedInterviewDate : null,
+        reminderSentAt: scheduleChanged ? null : existingJob.reminderSentAt,
+      },
+    });
+
+    try {
+      await redis.del(`user_jobs_stats:${userId}`);
+    } catch (cacheError) {
+      console.warn("[REDIS_CACHE_DEL_WARNING]", cacheError);
+    }
+
     revalidatePath("/dashboard");
     return {
       success: true as const,
     };
-  } catch (error) {
-    console.error("Update Job Error:", error);
-
+  } catch (error: unknown) {
+    console.error("[UPDATE_JOB_ERROR]", error);
     return {
       success: false as const,
       error: "Failed to update job",
